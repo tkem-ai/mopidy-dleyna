@@ -2,9 +2,8 @@ import collections
 import logging
 import operator
 
-from mopidy import backend, models
-
 import uritools
+from mopidy import backend, models
 
 from . import Extension, translator
 
@@ -121,7 +120,7 @@ class dLeynaLibraryProvider(backend.LibraryProvider):
             except Exception as e:
                 logger.error("Error retrieving images for %s: %s", baseuri, e)
         if self.root_directory.uri in uris:
-            result[self.root_directory.uri] = tuple()
+            result[self.root_directory.uri] = ()
         return result
 
     def lookup(self, uri):
