@@ -1,4 +1,4 @@
-v3.0.1 (UNRELEASED)
+v3.0.1 (2026-12-26)
 ===================
 
 - Log errors and return empty results from ``browse()``, ``lookup()``,
