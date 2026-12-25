@@ -1,44 +1,31 @@
-# Code Review — Mopidy-dLeyna 3.0.0
+# Code Review — Mopidy-dLeyna 3.0.1
 
-**Date:** 2026-11-09
-**Reviewed:** branch `build-environment` (two commits: "Update build environment and
-add AGENTS.md." and "Configure ruff and pyright, apply ruff fixes."), based on
-`develop` at `6ab23ef` ("Bump actions/setup-python from 6.2.0 to 6.3.0"), i.e.
-v3.0.0 plus dependency bumps.
+**Date:** 2026-12-25
+**Reviewed:** `develop` at `a573205` ("Prepare v3.0.1.", not yet tagged) plus this
+review commit; `__version__` 3.0.1.
 
-**CI status:** All default `tox` environments pass locally on CPython 3.13.18 (`py`:
-25 passed) with Mopidy 4.0.5; not run on 3.14 and not against a real dLeyna server.
-`tox -e pyright` fails with 56 errors (Code #5). GitHub Actions has not run for
-this branch. **Coverage:** 47 % with branches; `translator.py` and `playback.py`
-are at 100 %, `library.py` at 88 %, but `backend.py` and `client.py` (0 %) and
-`util.py` (60 %) are never exercised, since all tests use a mock client.
+**CI status:** All default `tox` environments pass locally on CPython 3.13.12 (`py`:
+51 passed, also on 3.14.4) with Mopidy 4.0.5; not run locally on 3.15 and not run
+against a real dLeyna server. GitHub Actions is green on 3.13, 3.14 and 3.15 for
+`a573205`; not run yet for this review commit. `tox -e pyright` fails with 58 errors
+(Code #4). **Coverage:** 59 % with branches; `translator.py` and `playback.py` are at
+100 %, `library.py` at 92 %, but `backend.py` (0 %), `client.py` (27 %) and `util.py`
+(60 %) are barely exercised, since `dbus` is stubbed in tests.
 
 ## Code — Potential Issues
 
 | # | Priority | Location | Finding |
 |---|----------|----------|---------|
-| 1 | Medium | `library.py` `browse`, `lookup`, `get_images`, `search` | Client errors are not caught: an unknown media server (`LookupError` from the client, e.g. after the server went offline) and D-Bus errors propagate to Mopidy; `get_images()` and `search()` only catch `NotImplementedError`. Probed with the mock client's futures raising. |
-| 2 | Low | `library.py` `__browse` | Browsing a track URI raises `KeyError` because `BROWSE_ORDER` has no entry for `Ref.TRACK`, instead of returning `[]`. |
-| 3 | Low | `backend.py` `__stop_session_bus` | The regular shutdown of the extension's own D-Bus daemon is logged with `logger.error` ("Stopping ... D-Bus daemon"). |
-| 4 | Low | `client.py` `urimapper` | Object paths outside the server prefix are rejected with `assert`, which `python -O` strips, so a bad path would silently map to a wrong URI. |
-| 5 | Low | whole package, `tests/` | pyright `standard` reports 56 errors: Mopidy 4's typed models (`Uri`, `ReleaseDate`, `DurationMs`, `tuple` artists and search results) reject plain values, `self.backend.client` is unknown on `backend.Backend`, `root_directory.uri` is optional, and `dbus` cannot be resolved in the tox environment. Blocks adding `pyright` to the envlist. |
+| 1 | Low | `library.py` `get_images` | A URI without a media server (e.g. `dleyna:foo`) raises `TypeError`, since `parts.authority` is `None` and the grouping loop (lines 99–102) is outside any `try`; images for all other URIs in the call are lost, too. Probed with a mock client. |
+| 2 | Low | `playback.py` `translate_uri` | `obj["URLs"][0]` is evaluated outside the `try`, so an object with a missing or empty `URLs` property raises `KeyError` or `IndexError` instead of returning `None`. Probed with a mock client; whether real servers send this is unverified. |
+| 3 | Low | `client.py` `__main__` | `python -m mopidy_dleyna.client` cannot work on Python 3: it imports the static `gobject` module of PyGObject 2 (line 268) instead of `gi.repository.GLib`. The failing import was checked on its own, not the whole script, since `dbus-python` is not installed in the test environment. |
+| 4 | Low | whole package, `tests/` | pyright `standard` reports 58 errors: Mopidy 4's typed models (`Uri`, `ReleaseDate`, `DurationMs`, `tuple` artists and search results) reject plain values, `self.backend.client` is unknown on `backend.Backend`, `root_directory.uri` is optional, and `dbus` cannot be resolved in the tox environment. Blocks adding `pyright` to the envlist. |
 
 ## Tests — Gaps
 
 | # | Priority | Finding |
 |---|----------|---------|
-| 1 | Low | `dLeynaBackend` (session bus detection, start and stop), `dLeynaClient` (URI mapping, `SortCaps` filtering, `Servers` signals) and `util.Future.fromdbus()` have no tests. |
-| 2 | Low | No test covers client errors in `browse()`, `lookup()`, `get_images()` or `search()` (Code #1, #2), nor `iterate()` stopping on an error after the first page (lines 48–55). |
-| 3 | Info | Two `DeprecationWarning`s come from `mopidy.types` at import time, not from this package. |
-
-## Docs (`docs/index.rst`)
-
-| # | Priority | Finding |
-|---|----------|---------|
-| 1 | Info | `README.rst` still shows a "code style: black" badge, although formatting is done with `ruff format`. |
-
-## Changelog
-
-| # | Priority | Finding |
-|---|----------|---------|
-| 1 | Info | The build changes on this branch (ruff configuration, `tox` and CI updates, removal of `setup.cfg` and `setup.py`) need an "Update build environment." line in the next release's entry. |
+| 1 | Low | `dLeynaBackend` (session bus detection, start and stop), `dLeynaClient` (`SortCaps` filtering, `Servers` signals; only `urimapper` is tested) and `util.Future.fromdbus()` have no tests. |
+| 2 | Low | `iterate()` ending a listing on an error after the first page (line 52) is untested; `tests/test_errors.py` covers errors on the first page only. |
+| 3 | Low | The error paths in Code #1 and #2 are untested. |
+| 4 | Info | Two `DeprecationWarning`s come from `mopidy.types` at import time, not from this package. |
