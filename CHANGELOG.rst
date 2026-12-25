@@ -1,3 +1,16 @@
+v3.0.1 (UNRELEASED)
+===================
+
+- Log errors and return empty results from ``browse()``, ``lookup()``,
+  ``get_images()`` and ``search()`` instead of raising.
+
+- Log D-Bus daemon shutdown at info level.
+
+- Add support for Python 3.15.
+
+- Update build environment.
+
+
 v3.0.0 (2026-05-25)
 ===================
 
